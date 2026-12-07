@@ -44,6 +44,7 @@ import {
   encodeCcrRouteFallbackHeader,
   type CcrRouterPluginRouteRequest
 } from "@ccr/core/gateway/core-runtime/router-plugin-contract";
+import { codexImageEditProviderHook } from "@ccr/core/gateway/core-runtime/codex-image-edit-provider-hook";
 import { coalesceAnthropicReasoningResponse } from "@ccr/core/gateway/features/anthropic-reasoning-response";
 import { hoistAnthropicToolResultImages } from "@ccr/core/gateway/features/anthropic-tool-result-images";
 import { coreGatewayAuthHeader, rawTraceSyncHeader, rawTraceSyncPath, sdkCompatibleTokenHeaderNames } from "@ccr/core/gateway/internal/shared";
@@ -424,7 +425,7 @@ export async function createGatewayPlugin(input: GatewayPluginFactoryInput = {})
           : Buffer.isBuffer(upstream.body) || upstream.body instanceof Uint8Array ? Buffer.from(JSON.stringify(clean)) : clean;
         return { ok: true, value: clean === body ? upstream : { ...upstream, body: encoded } };
       }
-    }, {
+    }, codexImageEditProviderHook, {
       key: "ccr-codex-grok-image-compatibility",
       transformRequest: ({ request, upstreamRequest }: { request: GatewayPluginHttpRequest; upstreamRequest: UpstreamRequest }) => {
         if (!grokImageRequests.has(request)) return { ok: true, value: upstreamRequest };
