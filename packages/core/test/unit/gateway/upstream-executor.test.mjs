@@ -74,6 +74,36 @@ test("retry backoff stops after client aborts a network error", async () => {
   });
 });
 
+test("multipart image uploads retain their exact bytes through the compatibility proxy", async (t) => {
+  const contentType = "multipart/form-data; boundary=ccr-test";
+  const body = Buffer.concat([
+    Buffer.from('--ccr-test\r\nContent-Disposition: form-data; name="image[]"; filename="test.png"\r\nContent-Type: image/png\r\n\r\n'),
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff]),
+    Buffer.from("\r\n--ccr-test--\r\n")
+  ]);
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    requests.push(new Request(url, init));
+    return new Response("{}", { status: 200 });
+  });
+
+  const result = await fetchUpstreamWithFallback({
+    body,
+    config: retryConfig,
+    coreAuthToken: "core-token",
+    fallback: retryFallback,
+    headers: { "content-type": contentType },
+    method: "POST",
+    path: "/v1/images/edits",
+    upstreamUrl: "http://127.0.0.1:3457/v1/images/edits"
+  });
+
+  assert.equal(result.response.status, 200);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].headers.get("content-type"), contentType);
+  assert.deepEqual(Buffer.from(await requests[0].arrayBuffer()), body);
+});
+
 test("fallback cancels unfinished error bodies without waiting for cancellation", async () => {
   const originalFetch = globalThis.fetch;
   try {

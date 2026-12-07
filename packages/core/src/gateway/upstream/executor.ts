@@ -14,7 +14,7 @@ import { providerCredentialLimitState, readProviderCredentialCooldown, recordPro
 import { isRecord, stringValue } from "@ccr/core/gateway/internal/value";
 import { isLocalClaudeCodeOauthProviderPlugin, mergeAnthropicBetaValues } from "@ccr/core/providers/oauth-plugin";
 import { abortSignalMessage, formatError, omitLocalObservabilityHeaders, shouldSendBody, withCoreGatewayAuthHeader } from "@ccr/core/gateway/http/io";
-import { parseJsonObjectSafe, releaseJsonObject, serializeJsonBody, serializeJsonBodyWithModel } from "@ccr/core/gateway/http/body";
+import { isMultipartFormData, parseJsonObjectSafe, releaseJsonObject, requestBodyBytes, serializeJsonBody, serializeJsonBodyWithModel } from "@ccr/core/gateway/http/body";
 import { resolveGatewayPublicModelId } from "@ccr/core/gateway/features/model-discovery";
 import { ccrRoutedModelHeader } from "@ccr/core/gateway/core-runtime/router-plugin-contract";
 import { activeProviderCredentials, findProviderByPublicOrInternalName, findProviderCredentialBySlug, normalizedProviderCapabilities, parseProviderCredentialInternalName, providerCapabilityForClientProtocol, providerCapabilityInternalName, providerCapabilityNameMatches, providerCredentialInternalName, providerCredentialPriority, providerCredentialRuntimeId, providerCredentialSlug, providerProtocolForClientProtocol, sanitizeHeaderValue } from "@ccr/core/providers/runtime-topology";
@@ -489,8 +489,10 @@ export async function fetchUpstreamWithFallback(input: {
     releaseJsonObject(input.body);
 
     try {
+      const body = shouldSendBody(input.method) ? attempt.body : undefined;
+      const contentType = (attempt.headers ?? input.headers)["content-type"];
       const response = await fetchWithSystemProxy(attemptUrl, {
-        body: shouldSendBody(input.method) ? attempt.body?.toString("utf8") : undefined,
+        body: body && isMultipartFormData(contentType) ? requestBodyBytes(body) : body?.toString("utf8"),
         headers: upstreamHeaders,
         method: input.method,
         signal: input.signal

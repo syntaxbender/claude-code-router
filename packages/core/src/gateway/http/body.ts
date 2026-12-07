@@ -67,3 +67,13 @@ export function serializeJsonBody(body: Record<string, unknown>): Buffer {
 export function serializeJsonBodyWithModel(body: Record<string, unknown>, model: string): Buffer {
   return serializeJsonBody({ ...body, model });
 }
+
+export function isMultipartFormData(contentType: string | undefined): contentType is string {
+  return /^multipart\/form-data(?:\s*;|$)/i.test(contentType?.trim() ?? "");
+}
+
+export function requestBodyBytes(body: Uint8Array): Uint8Array<ArrayBuffer> {
+  return body.buffer instanceof ArrayBuffer
+    ? new Uint8Array(body.buffer, body.byteOffset, body.byteLength)
+    : new Uint8Array(body);
+}
