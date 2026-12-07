@@ -1,5 +1,5 @@
 import type { ApiKeyLimitConfig } from "@ccr/core/contracts/app";
-import { parseJsonObjectCached } from "@ccr/core/gateway/http/body";
+import { parseJsonObjectCached, requestBodyBytes } from "@ccr/core/gateway/http/body";
 import { isRecord } from "@ccr/core/gateway/internal/value";
 import {
   type ApiKeyLimitRule,
@@ -8,6 +8,7 @@ import {
 } from "@ccr/core/gateway/internal/shared";
 
 const apiKeyLimitCounterRetentionWindows = 2;
+const defaultOutputTokens = 1024;
 const apiKeyLimitCounters = new Map<string, ApiKeyWindowCounter>();
 
 export function limitRules(limits: ApiKeyLimitConfig | undefined, usage: ApiKeyLimitUsage): ApiKeyLimitRule[] {
@@ -74,11 +75,22 @@ export function estimateLimitUsage(method: string, requestBody: Buffer): ApiKeyL
     readPositiveNumber(body.max_output_tokens) ??
     readPositiveNumber(generationConfig?.maxOutputTokens) ??
     readPositiveNumber(generationConfig?.max_output_tokens) ??
-    1024;
+    defaultOutputTokens;
   return {
     imageCount: countImageInputs(body),
     totalTokens: Math.max(1, inputTokens + outputTokens)
   };
+}
+
+export async function estimateMultipartImageEditUsage(body: Buffer, contentType: string): Promise<ApiKeyLimitUsage> {
+  const form = await new Response(requestBodyBytes(body), { headers: { "content-type": contentType } }).formData();
+  let imageCount = 0;
+  for (const [name, value] of form) {
+    if ((name === "image" || /^image\[\d*\]$/.test(name) || name === "mask") && typeof value !== "string" && value.size > 0) {
+      imageCount += 1;
+    }
+  }
+  return { imageCount, totalTokens: defaultOutputTokens };
 }
 
 function addLimitRule(

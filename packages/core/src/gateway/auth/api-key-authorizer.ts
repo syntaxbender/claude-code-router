@@ -118,11 +118,12 @@ export function reserveApiKeyLimits(
   apiKey: ApiKeyConfig | undefined,
   request: IncomingMessage,
   response: ServerResponse,
-  requestBody: Buffer
+  requestBody: Buffer,
+  requestUsage?: ApiKeyLimitUsage
 ): boolean {
   if (!apiKey?.limits) return true;
 
-  const usage = estimateLimitUsage(request.method ?? "GET", requestBody);
+  const usage = requestUsage ?? estimateLimitUsage(request.method ?? "GET", requestBody);
   const rules = apiKeyLimitRules(apiKey, usage);
   const now = Date.now();
   const checks = rules.map((rule) => {
